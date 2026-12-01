@@ -1,5 +1,7 @@
 # page2pdf
 
+[![tests](https://github.com/huxwaitt/page2pdf/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/huxwaitt/page2pdf/actions/workflows/test.yml)
+
 Save the web page you are looking at as a PDF in your Downloads folder — the page itself, not just its link.
 
 ## Install (macOS)
@@ -38,13 +40,18 @@ page2pdf                 # opens a browser window
 page2pdf example.com     # ...or opens it on a page
 ```
 
-1. In the browser window that opens, go to the page you want. Sign in if you need to, and scroll to the bottom
-   once if the page loads pictures as you scroll.
+1. In the browser window that opens, go to the page you want. Sign in if you need to.
 2. Go back to the terminal and press Enter.
-3. The PDF is saved to `~/Downloads`, named after the page title and the time.
+3. page2pdf scrolls through the page once (so content that only loads while scrolling is included) and saves the
+   PDF to `~/Downloads`, named after the page title and the time.
 
 If several tabs are open, it lists them and asks which one to save. You can keep saving pages; type `q` and press
-Enter to quit. Sign-ins last only until you quit.
+Enter to quit.
+
+**Staying signed in.** page2pdf remembers sign-ins between launches, like a normal browser, so you do not have to
+log in every time. They are kept in the `.profile` folder inside the page2pdf folder on this Mac, so anyone who can
+use this Mac account can open those sites as you. `page2pdf --forget` deletes them. A site that signs you out
+whenever the browser closes will still ask you to sign in again.
 
 ## kc documents (several pages in one PDF)
 
@@ -67,7 +74,9 @@ How it decides where the document ends (kc answers any page number, so it cannot
 - an address that answers *not found* (404/410) or sends the browser back to page 1 also means "no next page".
 
 Any other refusal or redirect counts as a page that needs attention. It gives up after 200 pages (`MAX_PAGES`).
-Pages it opens by itself are not scrolled, so pictures that only load while scrolling may be missing.
+
+Limits: every page is scrolled through before it is saved, but a panel that scrolls *inside* a page is saved only
+as far as it is visible, and an endless-scroll page is saved up to 100 screens.
 
 ## If something goes wrong
 
@@ -76,6 +85,8 @@ Pages it opens by itself are not scrolled, so pictures that only load while scro
   itself the next time it starts.
 - "Could not save … Operation not permitted": allow your terminal app to use the Downloads folder in
   System Settings > Privacy & Security > Files and Folders.
+- "page2pdf is already open in another Terminal window": only one can run at a time. Use that one, or quit it there.
+- The browser behaves strangely, or you want to sign out everywhere: `page2pdf --forget`.
 - Anything else, or after a macOS update breaks it: run `sh install.sh` again. It rebuilds everything and is also
   how you update to the newest Playwright and browser.
 
@@ -85,8 +96,13 @@ Pages it opens by itself are not scrolled, so pictures that only load while scro
 .venv/bin/python test.py
 ```
 
-Runs the real flows against a small stand-in site (a browser window opens a few times): a normal page, a
-three-page kc document, a single-page kc document and a locked page. Test PDFs are checked and deleted; prints `ok`.
+Runs the real flows against a small stand-in site (a browser window opens several times): normal pages, kc
+documents and their end rules, a locked page, scroll-loaded content, and sign-ins surviving a relaunch. It uses its
+own temporary profile, never your sign-ins. Test PDFs are checked and deleted; prints `ok`.
+
+Every push and pull request runs the real installer and these tests on macOS, with both the Python that ships
+with macOS and a current one ([workflow](.github/workflows/test.yml)). Send changes to a branch first and move them
+to `main` only when that check is green: `main` is what people install.
 
 ## Uninstall
 

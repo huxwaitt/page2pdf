@@ -1,6 +1,9 @@
 """End-to-end tests (browser windows open briefly): .venv/bin/python test.py"""
+import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
@@ -16,7 +19,12 @@ assert kc_url("https://kc.example/a/page/3/", 2) == "https://kc.example/a/page/2
 assert kc_url("https://kc.example/a?x=1#top", 2) == "https://kc.example/a/page/2?x=1"
 
 # A stand-in kc: /doc has 3 pages, /locked refuses page 2, /single sends page 2 back to page 1.
-PAGES = {"/doc": "one", "/doc/page/2": "two", "/doc/page/3": "three", "/locked": "one", "/single": "one"}
+PAGES = {"/doc": "one", "/doc/page/2": "two", "/doc/page/3": "three", "/locked": "one", "/single": "one",
+         "/login": "signed in",
+         # A long page whose last paragraph only appears once its end has been scrolled into view.
+         "/lazy": "<p>line</p>" * 300 + '<div id="end">.</div><script>new IntersectionObserver((seen, o) => {'
+                  'if (seen[0].isIntersecting) { document.body.insertAdjacentHTML("beforeend", "<p>LAZYTEXT</p>");'
+                  ' o.disconnect() } }).observe(document.getElementById("end"))</script>'}
 
 
 def content(path):
@@ -36,8 +44,12 @@ class Site(BaseHTTPRequestHandler):
             self.send_header("Location", "/single")
             return self.end_headers()
         body = content(self.path)
+        if self.path == "/whoami":
+            body = "I see " + (self.headers.get("Cookie") or "nobody")
         self.send_response(200 if body else 403 if self.path.startswith("/locked") else 404)
         self.send_header("Content-Type", "text/html")
+        if self.path == "/login":
+            self.send_header("Set-Cookie", "session=abc; Max-Age=3600")
         self.end_headers()
         self.wfile.write(f"<title>kc doc</title>{body}".encode())
 
@@ -45,9 +57,12 @@ class Site(BaseHTTPRequestHandler):
         pass
 
 
-def run(url, keys):
-    done = subprocess.run([sys.executable, "page2pdf.py", url], input=keys, capture_output=True, text=True,
-                          cwd=Path(__file__).parent)
+PROFILE = tempfile.mkdtemp(prefix="page2pdf-test-")  # never the real profile with the user's sign-ins
+
+
+def run(arg, keys):
+    done = subprocess.run([sys.executable, "page2pdf.py", arg], input=keys, capture_output=True, text=True,
+                          cwd=Path(__file__).parent, env={**os.environ, "PAGE2PDF_PROFILE": PROFILE})
     return done.stdout + done.stderr
 
 
@@ -90,4 +105,15 @@ assert "page 2 has a CONCLUSION heading" in out and len(text) == 2 and text[1].e
 out = run(kc + "/locked", "y\n\n")
 assert "Saved " not in out and "page 2 of this document did not open (HTTP 403)" in out, out
 
+# Content that only appears when scrolled to is in the PDF, because every page is scrolled through before saving.
+assert "LAZYTEXT" in saved(run(kc + "/lazy", "n\n\n"))[1][-1]
+
+# A sign-in survives quitting and relaunching, until --forget deletes it.
+saved(run(kc + "/login", "n\n\n"))
+assert "session=abc" in saved(run(kc + "/whoami", "n\n\n"))[1][0]
+out = run("--forget", "")
+assert "Saved sign-ins deleted" in out and not Path(PROFILE).exists(), out
+assert "nobody" in saved(run(kc + "/whoami", "n\n\n"))[1][0]
+
+shutil.rmtree(PROFILE, ignore_errors=True)
 print("ok")

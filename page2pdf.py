@@ -1,7 +1,9 @@
 """Open a browser, let the user get to the right page, then save it as a PDF in ~/Downloads."""
 import argparse
 import io
+import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -19,6 +21,24 @@ except ImportError:
 PROMPT = "\nGo to the page you want, then press Enter here to save it as a PDF (q + Enter to quit): "
 KC_PROMPT = ("\nGo to any page of the kc document you want, then press Enter here to save all of its pages "
              "as one PDF (q + Enter to quit): ")
+# The browser profile, kept between launches so the user stays signed in. Tests point it somewhere else.
+PROFILE = Path(os.environ.get("PAGE2PDF_PROFILE") or Path(__file__).resolve().parent / ".profile")
+# Scroll through the page so content that only loads when scrolled to is there, wait for its pictures, go back up.
+# shortcut: stops after 100 screens, so an endless-scroll page is saved up to there; raise it for longer pages.
+SCROLL = """async () => {
+    const pause = ms => new Promise(done => setTimeout(done, ms));
+    const height = () => (document.scrollingElement || document.documentElement).scrollHeight;
+    for (let i = 0, y = 0; i < 100 && y < height(); i++, y += innerHeight) {
+        scrollTo({top: y, behavior: 'instant'});
+        await pause(100);
+    }
+    const loading = [...document.images].filter(img => !img.complete && img.getClientRects().length);
+    await Promise.race([pause(5000), Promise.all(loading.map(img => new Promise(done => {
+        img.addEventListener('load', done, {once: true});
+        img.addEventListener('error', done, {once: true});
+    })))]);
+    scrollTo({top: 0, behavior: 'instant'});
+}"""
 MAX_PAGES = 200  # shortcut: safety stop if no end of the document is ever detected; raise it for longer documents.
 # What a kc page holds, to spot a repeat (digits dropped, so a changing page number does not hide one; pictures
 # kept, so picture-only pages still differ), and whether one of its headings is just the word "conclusion".
@@ -30,14 +50,21 @@ LOOK = """() => [
 ]"""
 
 
-def launch(p):
+def launch(p, profile=""):
+    """Start the browser on the given profile folder ("" = a throwaway one that is deleted afterwards)."""
     if not Path(p.chromium.executable_path).exists():
         # First run, or the browser cache was cleared, or Playwright was updated: fetch it again.
         print("Downloading the browser (one time, a few hundred MB)...", flush=True)
         if subprocess.run([sys.executable, "-m", "playwright", "install", "chromium"]).returncode:
             sys.exit("Could not download the browser. Check the internet connection and try again.")
-    # Persistent context on a throwaway profile: every tab and window the user opens belongs to it.
-    return p.chromium.launch_persistent_context("", headless=False, no_viewport=True)
+    try:
+        # Persistent context: every tab and window the user opens belongs to it.
+        return p.chromium.launch_persistent_context(str(profile), headless=False, no_viewport=True)
+    except Error as e:
+        if "existing browser session" in str(e):
+            sys.exit("page2pdf is already open in another Terminal window. Use that one, or quit it there first "
+                     "(type q and press Enter).")
+        raise
 
 
 def ask_kc():
@@ -64,6 +91,7 @@ def pick(context):
 
 
 def render(page):
+    page.evaluate(SCROLL)
     # Screen styles, so the PDF matches what is on screen instead of the site's print layout.
     page.emulate_media(media="screen")
     return page.pdf(print_background=True)
@@ -167,10 +195,19 @@ def main():
     parser.add_argument("url", nargs="?", help="page to open first, e.g. example.com")
     parser.add_argument("--check", action="store_true",
                         help="check that the browser starts and can make a PDF, then exit")
+    parser.add_argument("--forget", action="store_true",
+                        help="delete the saved sign-ins (the browser profile), then exit")
     args = parser.parse_args()
+    if args.forget:
+        shutil.rmtree(PROFILE, ignore_errors=True)
+        if PROFILE.exists():
+            sys.exit(f"Could not delete {PROFILE}. Quit page2pdf everywhere and try again.")
+        print("Saved sign-ins deleted. The next launch starts signed out.")
+        return
     kc = not args.check and ask_kc()
     with sync_playwright() as p:
-        context = launch(p)
+        # --check uses a throwaway profile, so it works while page2pdf is open and never touches the sign-ins.
+        context = launch(p, "" if args.check else PROFILE)
         try:
             if args.check:
                 page = context.pages[0]
