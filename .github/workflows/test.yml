@@ -1,0 +1,44 @@
+name: tests
+
+# Every push and pull request: install page2pdf on a real Mac exactly as a user would, then run the tests.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    name: macOS, ${{ matrix.python }} Python
+    runs-on: macos-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # stock = the old Python that ships with macOS (what most users have); current = a recent one.
+        python: [stock, current]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Use the Python that ships with macOS
+        if: matrix.python == 'stock'
+        run: echo "/usr/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/setup-python@v7
+        if: matrix.python == 'current'
+        with:
+          python-version: "3.13"
+
+      - run: python3 --version
+
+      - name: Install the way the README says
+        run: sh install.sh
+
+      - name: The page2pdf command works in a new zsh window and a new bash window
+        run: |
+          zsh -ic 'page2pdf --help'
+          bash -lc 'page2pdf --help'
+
+      - name: Tests
+        run: .venv/bin/python test.py
