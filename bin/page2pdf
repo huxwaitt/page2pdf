@@ -1,0 +1,5 @@
+#!/bin/sh
+DIR="$(cd "$(dirname "$0")/.." && pwd)"
+# Also catches a .venv broken by a macOS/Python update (its python becomes a dead link).
+[ -x "$DIR/.venv/bin/python" ] || { echo "page2pdf needs (re)installing. Run: sh \"$DIR/install.sh\"" >&2; exit 1; }
+exec "$DIR/.venv/bin/python" "$DIR/page2pdf.py" "$@"
