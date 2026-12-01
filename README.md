@@ -104,8 +104,8 @@ Runs the real flows against a small stand-in site (a browser window opens severa
 documents and their end rules, a locked page, scroll-loaded content, and sign-ins surviving a relaunch. It uses its
 own temporary profile, never your sign-ins. Test PDFs are checked and deleted; prints `ok`.
 
-Every push and pull request runs the real installer and these tests on macOS, with both the Python that ships
-with macOS and a current one ([workflow](.github/workflows/test.yml)). Send changes to a branch first and move them
+Every push and pull request runs the real installer and these tests on macOS, first with the Python that ships
+with macOS and then with a current one ([workflow](.github/workflows/test.yml)). Send changes to a branch first and move them
 to `main` only when that check is green: `main` is what people install.
 
 ## Uninstall

@@ -1,6 +1,8 @@
 name: tests
 
 # Every push and pull request: install page2pdf on a real Mac exactly as a user would, then run the tests.
+# Done twice in one job (one runner, because Mac runners are scarce): first with the old Python that ships with
+# macOS, which is what most users have, then with a current one.
 on:
   push:
   pull_request:
@@ -10,35 +12,38 @@ permissions:
 
 jobs:
   mac:
-    name: macOS, ${{ matrix.python }} Python
+    name: macOS
     runs-on: macos-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        # stock = the old Python that ships with macOS (what most users have); current = a recent one.
-        python: [stock, current]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
-      - name: Use the Python that ships with macOS
-        if: matrix.python == 'stock'
-        run: echo "/usr/bin" >> "$GITHUB_PATH"
+      - name: "Stock Python: install the way the README says"
+        run: |
+          /usr/bin/python3 --version
+          PATH="/usr/bin:$PATH" sh install.sh
 
-      - uses: actions/setup-python@v7
-        if: matrix.python == 'current'
-        with:
-          python-version: "3.13"
-
-      - run: python3 --version
-
-      - name: Install the way the README says
-        run: sh install.sh
-
-      - name: The page2pdf command works in a new zsh window and a new bash window
+      - name: "Stock Python: the page2pdf command works in a new zsh window and a new bash window"
         run: |
           zsh -ic 'page2pdf --help'
           bash -lc 'page2pdf --help'
 
-      - name: Tests
+      - name: "Stock Python: tests"
+        run: .venv/bin/python test.py
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: "Current Python: install again (this is also the repair/update path)"
+        run: |
+          python3 --version
+          sh install.sh
+
+      - name: "Current Python: the page2pdf command still works"
+        run: |
+          zsh -ic 'page2pdf --help'
+          bash -lc 'page2pdf --help'
+
+      - name: "Current Python: tests"
         run: .venv/bin/python test.py
