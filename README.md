@@ -4,19 +4,28 @@ Save the web page you are looking at as a PDF in your Downloads folder — the p
 
 ## Install (macOS)
 
-You need git (which also brings `python3`) and an internet connection. You do **not** need Chrome or Chromium:
-page2pdf downloads its own browser.
+You need an internet connection. You do **not** need Chrome or Chromium: page2pdf downloads its own browser.
 
-```sh
-git clone https://github.com/huxwaitt/page2pdf.git
-cd page2pdf
-sh install.sh
-```
+1. Open the **Terminal** app (press Cmd+Space, type `Terminal`, press Enter).
+2. Copy these three lines, paste them into the Terminal window, and press Enter:
 
-The installer creates a `.venv` folder here, downloads Playwright's Chromium (a few hundred MB, kept in
-`~/Library/Caches/ms-playwright`), checks that it starts and can make a PDF (a window flashes briefly), and adds the
-`page2pdf` command to your PATH in `~/.zshrc`. If any step fails it says so and changes nothing in your PATH.
-Open a new terminal window afterwards. Keep the folder where it is; if you move it, run `sh install.sh` again.
+   ```sh
+   git clone https://github.com/huxwaitt/page2pdf.git
+   cd page2pdf
+   sh install.sh
+   ```
+
+   If the Mac asks to install "command line developer tools", click Install, wait for it to finish, then paste the
+   three lines again.
+3. Wait until it says `Installed.` (a few minutes; a browser window flashes briefly), then close the Terminal window.
+
+From then on: open Terminal, type `page2pdf`, press Enter. There is nothing to edit or set up by hand.
+
+What the installer does: it creates a `.venv` folder here, downloads Playwright's Chromium (a few hundred MB, kept
+in `~/Library/Caches/ms-playwright`), checks that it starts and can make a PDF, and makes the `page2pdf` command
+available by adding one line to `~/.zshrc` and to your bash startup file (`~/.bash_profile`, or `~/.profile` if that
+is the one you have). If any step fails it says so and leaves those files alone. Keep the folder where it is; if
+you move it, run `sh install.sh` again.
 
 The Python that ships with macOS (3.9) works but gets an older Playwright and browser that no longer receive
 updates; the installer tells you when that happens. With Python 3.10 or newer (python.org or Homebrew) you get the
@@ -74,7 +83,8 @@ three-page kc document, a single-page kc document and a locked page. Test PDFs a
 
 ## Uninstall
 
-Delete the folder, remove the `page2pdf` line from `~/.zshrc`, and delete `~/Library/Caches/ms-playwright`.
+Delete the folder, remove the `page2pdf` line from `~/.zshrc` and from `~/.bash_profile` (or `~/.profile`), and
+delete `~/Library/Caches/ms-playwright`.
 
 ## License
 

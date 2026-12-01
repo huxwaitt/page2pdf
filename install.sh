@@ -19,18 +19,23 @@ chmod +x bin/page2pdf
 # Downloads the browser if it is missing, then proves it starts and can make a PDF (a window flashes briefly).
 .venv/bin/python page2pdf.py --check
 
+# Make the page2pdf command work in new Terminal windows for zsh and bash alike, with nothing to edit by hand.
 LINE="export PATH=\"$PWD/bin:\$PATH\""
+BASH_RC="$HOME/.bash_profile"
+for f in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
+  # bash reads only the first of these that exists, so the line has to go in that one.
+  if [ -f "$f" ]; then BASH_RC="$f"; break; fi
+done
+for RC in "${ZDOTDIR:-$HOME}/.zshrc" "$BASH_RC"; do
+  grep -qxF "$LINE" "$RC" 2>/dev/null || printf '\n%s\n' "$LINE" >> "$RC"
+done
+
+echo
+echo "Installed. Close this window, open a new Terminal window, type page2pdf and press Enter."
 case "$SHELL" in
-  */zsh)
-    RC="${ZDOTDIR:-$HOME}/.zshrc"
-    grep -qxF "$LINE" "$RC" 2>/dev/null || echo "$LINE" >> "$RC"
-    echo "Installed. Open a new terminal window and run: page2pdf"
-    ;;
-  *)
-    echo "Installed, but your shell is not zsh, so PATH was not changed."
-    echo "Add this line to your shell's startup file, then open a new terminal window:"
-    echo "  $LINE"
-    ;;
+  */zsh | */bash | */sh) ;;
+  # shortcut: other shells (fish, tcsh...) get no PATH entry, only this always-working full path.
+  *) echo "If that says the command is not found, paste this instead: \"$PWD/bin/page2pdf\"" ;;
 esac
 
 [ -z "$OLD_PYTHON" ] || cat <<'EOF'
