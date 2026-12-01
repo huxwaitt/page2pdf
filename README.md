@@ -48,6 +48,10 @@ page2pdf example.com     # ...or opens it on a page
 If several tabs are open, it lists them and asks which one to save. You can keep saving pages; type `q` and press
 Enter to quit.
 
+**Pictures.** A picture is never split across two PDF pages or cut off at the edge of the paper: one that does not
+fit in the space left moves to the top of the next page, and one that is taller or wider than a whole page is
+shrunk, keeping its shape, until it fits. (Pictures a site draws as a CSS background are not covered.)
+
 **Staying signed in.** page2pdf remembers sign-ins between launches, like a normal browser, so you do not have to
 log in every time. They are kept in the `.profile` folder inside the page2pdf folder on this Mac, so anyone who can
 use this Mac account can open those sites as you. `page2pdf --forget` deletes them. A site that signs you out

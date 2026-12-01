@@ -39,6 +39,37 @@ SCROLL = """async () => {
     })))]);
     scrollTo({top: 0, behavior: 'instant'});
 }"""
+# US Letter in CSS pixels: the width the PDF is laid out at, and the tallest a picture may be to fit on one page
+# (the page is 1056 high; the rest is left for a caption and spacing).
+PAPER = {"width": 816, "height": 1056, "tallest": 960}
+# Keep pictures whole: no page break inside one, and any that is taller or wider than the paper is shrunk, keeping
+# its shape, so it fits on a single page instead of being split across pages or cropped at the edge.
+# shortcut: pictures drawn as CSS backgrounds are not covered, only img, svg, canvas and video elements.
+FIT = """paper => {
+    const style = document.head.appendChild(document.createElement('style'));
+    style.dataset.page2pdf = '';
+    style.textContent = 'img, svg, canvas, video, picture, figure { break-inside: avoid !important; }';
+    for (const el of document.querySelectorAll('img, canvas, video, svg:not(svg svg)')) {
+        const box = el.getBoundingClientRect();
+        // The width available on paper: from the picture's left edge to the right edge, less a matching margin.
+        const left = Math.max(box.left + scrollX, 0), room = paper.width - left - Math.min(left, 48);
+        if (!box.width || !box.height || room <= 0) continue;
+        const fit = Math.min(1, paper.tallest / box.height, room / box.width);
+        if (fit === 1) continue;
+        el.dataset.page2pdf = el.style.cssText;  // remembered, so UNFIT can put the live page back as it was
+        for (const [name, value] of [['width', box.width * fit + 'px'], ['height', box.height * fit + 'px'],
+                ['min-width', '0'], ['min-height', '0'], ['max-width', 'none'], ['max-height', 'none'],
+                ['box-sizing', 'border-box']])
+            el.style.setProperty(name, value, 'important');
+    }
+}"""
+UNFIT = """() => {
+    for (const el of document.querySelectorAll('[data-page2pdf]')) {
+        if (el.tagName === 'STYLE') { el.remove(); continue; }
+        el.style.cssText = el.dataset.page2pdf;
+        delete el.dataset.page2pdf;
+    }
+}"""
 MAX_PAGES = 200  # shortcut: safety stop if no end of the document is ever detected; raise it for longer documents.
 # What a kc page holds, to spot a repeat (digits dropped, so a changing page number does not hide one; pictures
 # kept, so picture-only pages still differ), and whether one of its headings is just the word "conclusion".
@@ -91,10 +122,20 @@ def pick(context):
 
 
 def render(page):
-    page.evaluate(SCROLL)
     # Screen styles, so the PDF matches what is on screen instead of the site's print layout.
     page.emulate_media(media="screen")
-    return page.pdf(print_background=True)
+    cdp = page.context.new_cdp_session(page)
+    # Lay the page out at paper width while preparing it, so pictures are measured as the PDF will show them.
+    cdp.send("Emulation.setDeviceMetricsOverride",
+             {"width": PAPER["width"], "height": PAPER["height"], "deviceScaleFactor": 0, "mobile": False})
+    try:
+        page.evaluate(SCROLL)
+        page.evaluate(FIT, PAPER)
+        return page.pdf(print_background=True)
+    finally:
+        page.evaluate(UNFIT)
+        cdp.send("Emulation.clearDeviceMetricsOverride")
+        cdp.detach()
 
 
 def kc_url(url, n):
