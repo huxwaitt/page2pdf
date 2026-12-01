@@ -44,12 +44,13 @@ SCROLL = """async () => {
 PAPER = {"width": 816, "height": 1056, "tallest": 960}
 # Keep pictures whole: no page break inside one, and any that is taller or wider than the paper is shrunk, keeping
 # its shape, so it fits on a single page instead of being split across pages or cropped at the edge.
-# shortcut: pictures drawn as CSS backgrounds are not covered, only img, svg, canvas and video elements.
+# Embedded frames (a YouTube player, say) count as pictures too: in a PDF they are a still image of the player.
+# shortcut: pictures drawn as CSS backgrounds are not covered, only img, svg, canvas, video and iframe elements.
 FIT = """paper => {
     const style = document.head.appendChild(document.createElement('style'));
     style.dataset.page2pdf = '';
-    style.textContent = 'img, svg, canvas, video, picture, figure { break-inside: avoid !important; }';
-    for (const el of document.querySelectorAll('img, canvas, video, svg:not(svg svg)')) {
+    style.textContent = 'img, svg, canvas, video, iframe, picture, figure { break-inside: avoid !important; }';
+    for (const el of document.querySelectorAll('img, canvas, video, iframe, svg:not(svg svg)')) {
         const box = el.getBoundingClientRect();
         // The width available on paper: from the picture's left edge to the right edge, less a matching margin.
         const left = Math.max(box.left + scrollX, 0), room = paper.width - left - Math.min(left, 48);

@@ -47,10 +47,13 @@ def pictures(pdf):
 
 TEXT = "<p>text</p>" * 15
 # Pictures that used to come out split or cropped: taller than a page, wider than the paper, inside a column wider
-# than the paper, and one that lands on a page boundary. The last is a small cropped thumbnail that must not change.
+# than the paper, an embedded frame wider than the paper (what a big video embed is), and one that lands on a page
+# boundary. The last is a small cropped thumbnail that must not change.
+FRAME = f"<body style='margin:0'><img style='display:block;width:100%;height:100%' src='{png(160, 30, (30, 90, 200))}'>"
 PICTURES = (TEXT + f'<img src="{png(600, 2500, (200, 200, 30))}">'
             + TEXT + f'<img width="1600" height="300" src="{png(1600, 300, (200, 30, 200))}">'
             + TEXT + f'<div style="width:1400px"><img style="width:100%" src="{png(700, 300, (30, 200, 200))}"></div>'
+            + TEXT + f'<iframe width="1600" height="300" style="border:0" srcdoc="{FRAME}"></iframe>'
             + TEXT + f'<img src="{png(600, 800, (200, 30, 30))}">'
             + f'<img style="width:200px;height:200px;object-fit:cover" src="{png(600, 300, (90, 90, 90))}">')
 
@@ -148,7 +151,7 @@ assert "LAZYTEXT" in saved(run(kc + "/lazy", "n\n\n"))[1][-1]
 # is cropped), which means the oversized ones were shrunk. The last two were not oversized and must be untouched:
 # the thumbnail is still square and still a third as wide as the 600px picture before it.
 drawn = pictures(saved(run(kc + "/pictures", "n\n\n"))[2])
-assert len(drawn) == 5, drawn
+assert len(drawn) == 6, drawn
 assert all(l >= -1 and r <= 613 and b >= -1 and t <= 793 for _, l, r, b, t in drawn), drawn
 (width, _), (thumb_width, thumb_height) = [(r - l, t - b) for _, l, r, b, t in drawn[-2:]]
 assert abs(thumb_width - thumb_height) < 1 and abs(width - 3 * thumb_width) < 2, drawn

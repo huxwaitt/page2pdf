@@ -52,6 +52,10 @@ Enter to quit.
 fit in the space left moves to the top of the next page, and one that is taller or wider than a whole page is
 shrunk, keeping its shape, until it fits. (Pictures a site draws as a CSS background are not covered.)
 
+**Videos.** A PDF cannot play video, so a video becomes a still picture of whatever its player is showing. A
+YouTube embed shows the player with the video's title, which is a clickable link to the video, but not its
+preview image. Embedded players are kept whole and shrunk to fit the paper like pictures.
+
 **Staying signed in.** page2pdf remembers sign-ins between launches, like a normal browser, so you do not have to
 log in every time. They are kept in the `.profile` folder inside the page2pdf folder on this Mac, so anyone who can
 use this Mac account can open those sites as you. `page2pdf --forget` deletes them. A site that signs you out
