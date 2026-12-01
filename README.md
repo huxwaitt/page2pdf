@@ -58,7 +58,14 @@ when you want a kc document that is split over several addresses (`…/page/2`, 
 If a page does not open — for example because it has to be unlocked first — page2pdf stops, tells you which page,
 and saves nothing. Do what the page asks in the browser window, then press Enter to try again.
 
-How it decides: "no next page" means the address answers *not found* (404/410) or sends the browser back to page 1.
+How it decides where the document ends (kc answers any page number, so it cannot just wait for an error):
+
+- a page that **repeats** an earlier page is past the end, and is left out. Numbers are ignored when comparing, so
+  a page counter that keeps going up does not hide a repeat;
+- a page with a heading that is just the word **Conclusion** (any capitalisation, e.g. `CONCLUSION` or
+  `5. Conclusion`) is the last page, and is included;
+- an address that answers *not found* (404/410) or sends the browser back to page 1 also means "no next page".
+
 Any other refusal or redirect counts as a page that needs attention. It gives up after 200 pages (`MAX_PAGES`).
 Pages it opens by itself are not scrolled, so pictures that only load while scrolling may be missing.
 

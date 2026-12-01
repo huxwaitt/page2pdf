@@ -19,7 +19,15 @@ except ImportError:
 PROMPT = "\nGo to the page you want, then press Enter here to save it as a PDF (q + Enter to quit): "
 KC_PROMPT = ("\nGo to any page of the kc document you want, then press Enter here to save all of its pages "
              "as one PDF (q + Enter to quit): ")
-MAX_PAGES = 200  # shortcut: safety stop if kc never reports "no such page"; raise it for longer documents.
+MAX_PAGES = 200  # shortcut: safety stop if no end of the document is ever detected; raise it for longer documents.
+# What a kc page holds, to spot a repeat (digits dropped, so a changing page number does not hide one; pictures
+# kept, so picture-only pages still differ), and whether one of its headings is just the word "conclusion".
+LOOK = """() => [
+    document.body.innerText.replace(/\\d+/g, '').replace(/\\s+/g, ' ').trim(),
+    [...document.images].map(i => i.currentSrc || i.src).join(' '),
+    [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]')]
+        .some(h => /^[^a-z]*conclusion[^a-z]*$/i.test(h.innerText)),
+]"""
 
 
 def launch(p):
@@ -79,7 +87,7 @@ def render_kc(page):
     start = page.url
     if not start.startswith("http"):
         raise Error("open a kc page in the browser first")
-    first, pdfs = kc_url(start, 1), []
+    first, pdfs, seen = kc_url(start, 1), [], set()
     for n in range(1, MAX_PAGES + 1):
         url = kc_url(start, n)
         if spot(page.url) != spot(url):  # page 1 is not reloaded when the user is already on it
@@ -96,10 +104,18 @@ def render_kc(page):
                 page.wait_for_load_state("networkidle", timeout=5000)  # let late content arrive; never hang on it
             except Error:
                 pass
+        text, pictures, conclusion = page.evaluate(LOOK)
+        if (text, pictures) in seen:  # kc answers any page number: a repeat means we are past the end
+            print(f"  page {n} repeats an earlier page, so the document has {n - 1} pages", flush=True)
+            return title, pdfs, first
+        seen.add((text, pictures))
         if n == 1:
             title = page.title()
         pdfs.append(render(page))
         print(f"  page {n} done", flush=True)
+        if conclusion:
+            print(f"  page {n} has a CONCLUSION heading, so it is the last page", flush=True)
+            return title, pdfs, first
     raise Error(f"gave up after {MAX_PAGES} pages without reaching the end, so nothing was saved")
 
 

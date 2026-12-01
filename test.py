@@ -19,17 +19,27 @@ assert kc_url("https://kc.example/a?x=1#top", 2) == "https://kc.example/a/page/2
 PAGES = {"/doc": "one", "/doc/page/2": "two", "/doc/page/3": "three", "/locked": "one", "/single": "one"}
 
 
+def content(path):
+    doc, _, n = path.partition("/page/")
+    n = int(n) if n.isdigit() else 1
+    if doc == "/endless":  # answers any page number: after page 3 it shows page 3 again, with a new page number
+        return f"<p>{('one', 'two', 'three')[min(n, 3) - 1]}</p><small>page {n}</small>"
+    if doc == "/concl":  # page 2 is headed Conclusion; the pages after it exist and are all different
+        return ("one", "<h2>5. Conclusion</h2>two")[n - 1] if n < 3 else "x" * n
+    return PAGES.get(path)
+
+
 class Site(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/single/page/2":
             self.send_response(302)
             self.send_header("Location", "/single")
             return self.end_headers()
-        body = PAGES.get(self.path)
+        body = content(self.path)
         self.send_response(200 if body else 403 if self.path.startswith("/locked") else 404)
         self.send_header("Content-Type", "text/html")
         self.end_headers()
-        self.wfile.write(f"<title>kc doc</title><h1>{body}</h1>".encode())
+        self.wfile.write(f"<title>kc doc</title>{body}".encode())
 
     def log_message(self, *args):
         pass
@@ -65,6 +75,16 @@ assert name.startswith("kc doc ") and text == ["one", "two", "three"], (name, te
 
 # kc, single page: page 2 redirects back to page 1, so the document is just that page.
 assert saved(run(kc + "/single", "y\n\n"))[1] == ["one"]
+
+# kc that answers any page number: stops at the first page that repeats an earlier one.
+out = run(kc + "/endless", "y\n\n")
+assert "page 4 repeats an earlier page" in out, out
+assert [t.split()[0] for t in saved(out)[1]] == ["one", "two", "three"]
+
+# kc where a page is headed Conclusion: that page is the last, even though later pages exist.
+out = run(kc + "/concl", "y\n\n")
+name, text = saved(out)
+assert "page 2 has a CONCLUSION heading" in out and len(text) == 2 and text[1].endswith("two"), (out, text)
 
 # kc, locked page: an error naming the page, and nothing saved.
 out = run(kc + "/locked", "y\n\n")
