@@ -2,7 +2,14 @@
 
 [![tests](https://github.com/huxwaitt/page2pdf/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/huxwaitt/page2pdf/actions/workflows/test.yml)
 
-Save the web page you are looking at as a PDF in your Downloads folder — the page itself, not just its link.
+**For web pages that will not let you save them as a PDF.**
+
+Some sites block PDF export: you choose Print or Export as PDF and get a blank page, a "printing is disabled"
+notice, or nothing but the page's link. page2pdf opens the page in its own browser window and saves what is
+actually on the screen as a PDF in your Downloads folder.
+
+It only saves pages you can already open and read in the browser. It does not get past logins, paywalls or locked
+pages.
 
 ## Install (macOS)
 
@@ -93,6 +100,9 @@ as far as it is visible, and an endless-scroll page is saved up to 100 screens.
   itself the next time it starts.
 - "Could not save … Operation not permitted": allow your terminal app to use the Downloads folder in
   System Settings > Privacy & Security > Files and Folders.
+- The PDF is blank or shows a "printing is disabled" notice: page2pdf gets around sites that hide the page from
+  printing with their print styles, which is the usual way. A site that uses a script to rewrite the page the moment
+  printing starts can still defeat it.
 - "page2pdf is already open in another Terminal window": only one can run at a time. Use that one, or quit it there.
 - The browser behaves strangely, or you want to sign out everywhere: `page2pdf --forget`.
 - Anything else, or after a macOS update breaks it: run `sh install.sh` again. It rebuilds everything and is also
